@@ -1,119 +1,626 @@
 "use strict";
-// AULACONNECT 
 
+// AULACONNECT
+
+// ============================================================
+// REFERENCIAS A LOS ELEMENTOS DEL DOM
+// ============================================================
+
+// Obtenemos el formulario principal mediante su identificador.
 const form = document.getElementById("inscripcion");
 
+// Obtenemos todos los elementos que tienen la clase "paso".
+// querySelectorAll devuelve una colección de elementos (NodeList).
 const pasos = document.querySelectorAll(".paso");
 
+// Botones de navegación y envío del formulario.
 const btnSiguiente = document.getElementById("siguiente");
 const btnAnterior = document.getElementById("anterior");
 const btnEnviar = document.getElementById("enviar");
 
+// Contenedores donde mostraremos información al usuario.
 const resumenErrores = document.getElementById("resumen-errores");
 const revision = document.getElementById("revision");
 const estado = document.getElementById("estado");
 
+
+// ============================================================
+// PATRONES DE VALIDACIÓN
+// ============================================================
+
+// Teléfono de nueve cifras:
+// ^        -> principio de la cadena.
+// [46789]  -> primera cifra permitida.
+// \d{8}    -> exactamente ocho cifras adicionales.
+// $        -> final de la cadena.
+const PATRON_TELEFONO = /^[46789]\d{8}$/;
+
+// Código postal formado exactamente por cinco cifras.
+const PATRON_CP = /^\d{5}$/;
+
+// Patrón básico para comprobar el formato de un correo electrónico.
+// [^\s@]+ -> uno o más caracteres que no sean espacios ni @.
+// @       -> carácter obligatorio.
+// \.      -> punto literal.
+const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Variable que almacena el paso en el que se encuentra el usuario.
+// El formulario comienza en el primer paso.
 let pasoActual = 1;
 
-// BLOQUE 1 · Acceso al DOM y navegación entre pasos.
+
+// ============================================================
+// BLOQUE 1 · ACCESO AL DOM Y NAVEGACIÓN ENTRE PASOS
+// ============================================================
+
+/**
+ * Actualiza la interfaz para mostrar únicamente el paso actual.
+ *
+ * También controla la visibilidad de los botones de navegación
+ * y actualiza los indicadores de progreso.
+ *
+ * El parámetro numero todavía no se utiliza, ya que la función
+ * trabaja directamente con la variable global pasoActual.
+ */
 function mostrarPaso(numero) {
-  
-  pasos.forEach(function (paso)  {
 
-    const numero = Number(paso.dataset.paso);
+    // Recorremos todos los fieldset que representan los pasos.
+    pasos.forEach(function (paso) {
 
-    paso.hidden = numero !== pasoActual;
+        // dataset permite acceder a los atributos data-* del HTML.
+        // Por ejemplo, data-paso="2" se obtiene con dataset.paso.
+        //
+        // Number convierte el valor de texto en un número.
+        const numero = Number(paso.dataset.paso);
 
+        // Ocultamos todos los pasos excepto el paso actual.
+        //
+        // Si numero y pasoActual son diferentes, hidden será true.
+        // Si son iguales, hidden será false.
+        paso.hidden = numero !== pasoActual;
 
-  }   );
+    });
 
-  btnAnterior.hidden = pasoActual === 1;
+    // Ocultamos el botón Anterior cuando estamos en el primer paso.
+    btnAnterior.hidden = pasoActual === 1;
 
-  btnSiguiente.hidden = pasoActual === 3;
+    // Ocultamos el botón Siguiente cuando estamos en el último paso.
+    btnSiguiente.hidden = pasoActual === 3;
 
-  btnEnviar.hidden = pasoActual !== 3;
+    // El botón Enviar solo se muestra en el tercer paso.
+    btnEnviar.hidden = pasoActual !== 3;
 
-  for (let numero = 1; numero <= 3; numero++ ){
-    const indicador = document.getElementById(`indicador-${numero}`);
+    // Recorremos los tres indicadores de progreso.
+    for (let numero = 1; numero <= 3; numero++) {
 
-    if (numero === pasoActual){
-      indicador.setAttribute("aria-current", "step");
-    } else {
-      indicador.removeAttribute("aria-current");
+        // Construimos dinámicamente el identificador:
+        // indicador-1, indicador-2 o indicador-3.
+        const indicador = document.getElementById(
+            `indicador-${numero}`
+        );
+
+        // Comprobamos si el indicador corresponde al paso actual.
+        if (numero === pasoActual) {
+
+            // aria-current indica a las tecnologías de asistencia
+            // que este es el paso activo del formulario.
+            indicador.setAttribute("aria-current", "step");
+
+        } else {
+
+            // Eliminamos el atributo de los pasos que no están activos.
+            indicador.removeAttribute("aria-current");
+
+        }
+
     }
-  }
-
-
 
 }
 
-// BLOQUE 2 · Validación de campos.
+
+// ============================================================
+// BLOQUE 2 · VALIDACIÓN DE CAMPOS
+// ============================================================
+
+/**
+ * Comprueba el estado de validación de un campo del formulario
+ * y devuelve un mensaje descriptivo del error encontrado.
+ *
+ * @param {HTMLElement} campo - Control del formulario que se valida.
+ * @returns {string} Mensaje de error o cadena vacía si es válido.
+ */
 function mensajeDe(campo) {
-  // TODO 3: consultar campo.validity y devolver mensajes comprensibles.
-  return '';
-}
-function pintarError(campo) {
-  // TODO 4: mostrar el mensaje junto al campo, actualizar aria-invalid.
-  return true;
-}
-function validarPaso(numero) {
-  // TODO 5: recorrer los controles del paso, comprobarlos todos y enfocar el primero inválido.
-  return true;
+
+    // validity devuelve un objeto ValidityState.
+    // Este objeto contiene propiedades booleanas que indican
+    // qué restricciones de validación cumple o incumple el campo.
+    const validez = campo.validity;
+
+    // Si el campo cumple todas las restricciones,
+    // devolvemos una cadena vacía para indicar que no hay errores.
+    if (validez.valid) {
+
+        return "";
+
+    }
+
+    // valueMissing es true cuando un campo obligatorio
+    // no tiene el valor o la selección requerida.
+    if (validez.valueMissing) {
+
+        return "Este campo es obligatorio";
+
+    }
+
+    // typeMismatch indica que el valor no cumple el formato
+    // esperado por determinados tipos de input, como email o url.
+    if (validez.typeMismatch) {
+
+        return "El formato no es válido";
+
+    }
+
+    // tooShort indica que el contenido no alcanza
+    // la longitud mínima establecida mediante minlength.
+    if (validez.tooShort) {
+
+        // minLength permite consultar el atributo minlength.
+        return `Introduce al menos ${campo.minLength} caracteres`;
+
+    }
+
+    // tooLong indica que el contenido supera
+    // la longitud máxima establecida mediante maxlength.
+    if (validez.tooLong) {
+
+        // maxLength permite consultar el atributo maxlength.
+        return `No superes ${campo.maxLength} caracteres`;
+
+    }
+
+    // patternMismatch indica que el valor no cumple
+    // la expresión regular definida en el atributo pattern del HTML.
+    if (validez.patternMismatch) {
+
+        return "Formato incorrecto";
+
+    }
+
+    // rangeUnderflow indica que el valor es inferior
+    // al mínimo permitido mediante el atributo min.
+    //
+    // Ejemplo: introducir 15 cuando la edad mínima es 18.
+    if (validez.rangeUnderflow) {
+
+        return `El valor mínimo es ${campo.min}`;
+
+    }
+
+    // rangeOverflow indica que el valor es superior
+    // al máximo permitido mediante el atributo max.
+    //
+    // Ejemplo: introducir 125 cuando la edad máxima es 120.
+    if (validez.rangeOverflow) {
+
+        return `El valor máximo es ${campo.max}`;
+
+    }
+
+    // stepMismatch indica que el valor no respeta
+    // los incrementos permitidos por el atributo step.
+    //
+    // Por ejemplo, introducir 18.5 en un campo numérico
+    // que solamente admite números enteros.
+    if (validez.stepMismatch) {
+
+        return "Introduce un número válido";
+
+    }
+
+    // customError indica que hemos establecido un error
+    // personalizado mediante el método setCustomValidity().
+    if (validez.customError) {
+
+        // Recuperamos el mensaje personalizado.
+        return campo.validationMessage;
+
+    }
+
+    // Si existe otro error que no hemos contemplado anteriormente,
+    // devolvemos el mensaje predeterminado del navegador.
+    return campo.validationMessage;
+
 }
 
-// BLOQUE 3 · Eventos: blur, input, change, submit.
+
+/**
+ * Muestra o elimina el mensaje de error de un campo.
+ *
+ * También actualiza el atributo aria-invalid, utilizado
+ * para mejorar la accesibilidad y aplicar estilos CSS.
+ *
+ * @param {HTMLElement} campo - Control que queremos comprobar.
+ * @returns {boolean} true si es válido; false si tiene errores.
+ */
+function pintarError(campo) {
+
+    // Llamamos a mensajeDe() para obtener el posible error.
+    // Si el campo es válido, recibiremos una cadena vacía.
+    const mensaje = mensajeDe(campo);
+
+    // Buscamos el elemento HTML donde mostraremos el error.
+    //
+    // Si campo.name es "correo", buscamos "correo-error".
+    // Si campo.name es "edad", buscamos "edad-error".
+    const elemError = document.getElementById(
+        `${campo.name}-error`
+    );
+
+    // Comprobamos que el elemento existe antes de utilizarlo.
+    // Esto evita errores al acceder a un elemento inexistente.
+    if (elemError) {
+
+        // textContent permite modificar el contenido de texto.
+        //
+        // Si mensaje es una cadena vacía, eliminamos el error.
+        // Si contiene texto, mostramos el mensaje correspondiente.
+        elemError.textContent = mensaje;
+
+    }
+
+    // Comprobamos si existe un mensaje de error.
+    if (mensaje !== "") {
+
+        // Indicamos que el campo no es válido.
+        // El CSS puede utilizar este atributo para pintar el borde rojo.
+        campo.setAttribute("aria-invalid", "true");
+
+    } else {
+
+        // Indicamos que el campo es válido.
+        campo.setAttribute("aria-invalid", "false");
+
+    }
+
+    // La comparación devuelve un valor booleano:
+    //
+    // true  -> el mensaje está vacío y el campo es válido.
+    // false -> existe un mensaje de error.
+    return mensaje === "";
+
+}
+
+
+/**
+ * Comprueba todos los controles de un paso del formulario.
+ *
+ * Muestra los errores encontrados y sitúa el foco
+ * sobre el primer campo incorrecto.
+ *
+ * @param {number} numero - Número del paso que queremos validar.
+ * @returns {boolean} true si todos los campos son válidos.
+ */
+function validarPaso(numero) {
+
+    // Buscamos el fieldset correspondiente al paso recibido.
+    //
+    // Si numero vale 1, el selector será [data-paso="1"].
+    // Si numero vale 2, el selector será [data-paso="2"].
+    const paso = form.querySelector(`[data-paso="${numero}"]`);
+
+    // Seleccionamos únicamente los controles del paso indicado.
+    // No queremos validar todavía los campos de los demás pasos.
+    const campos = paso.querySelectorAll(
+        "input, select, textarea"
+    );
+
+    // Inicialmente suponemos que todos los campos son correctos.
+    // Cambiaremos esta variable a false si encontramos algún error.
+    let correcto = true;
+
+    // Almacenaremos una referencia al primer campo incorrecto.
+    // null indica que todavía no hemos encontrado ningún error.
+    let primerError = null;
+
+    // Recorremos todos los controles del paso.
+    campos.forEach(function (campo) {
+
+        // willValidate indica si el control participa
+        // en el sistema de validación nativa del navegador.
+        //
+        // Por ejemplo, un campo deshabilitado mediante disabled
+        // no participa en la validación.
+        if (!campo.willValidate) {
+
+            // Terminamos esta ejecución del callback de forEach.
+            // El recorrido continúa con el siguiente campo.
+            return;
+
+        }
+
+        // Validamos el campo y mostramos su posible error.
+        // pintarError devuelve true o false.
+        const valido = pintarError(campo);
+
+        // Si el campo no es válido...
+        if (!valido) {
+
+            // Indicamos que el paso contiene algún error.
+            correcto = false;
+
+            // Guardamos únicamente el primer campo incorrecto.
+            // Los siguientes errores no sobrescribirán esta variable.
+            if (primerError === null) {
+
+                primerError = campo;
+
+            }
+
+        }
+
+        // Continuamos recorriendo los demás campos para mostrar
+        // todos los errores, no solamente el primero.
+
+    });
+
+    // Si hemos encontrado algún campo incorrecto...
+    if (primerError !== null) {
+
+        // Situamos el foco sobre el primer campo con errores.
+        // Así facilitamos que el usuario comience a corregirlos.
+        primerError.focus();
+
+    }
+
+    // Devolvemos el resultado global de la validación.
+    //
+    // true  -> todos los controles son válidos.
+    // false -> al menos un control contiene errores.
+    return correcto;
+
+}
+
+
+// ============================================================
+// BLOQUE 3 · EVENTOS: BLUR, INPUT, CHANGE, SUBMIT
+// ============================================================
+
 // TODO 6: registrar listeners y utilizar preventDefault() al enviar.
 
-// BLOQUE 4 · Expresiones regulares y coherencia.
+
+// ============================================================
+// BLOQUE 4 · EXPRESIONES REGULARES Y COHERENCIA
+// ============================================================
+
 // TODO 7: validar teléfono, CP y coincidencia de contraseñas.
 
-// BLOQUE 5 · Campos dependientes, radio, checkbox y archivos.
-// TODO 8: poblar municipios al cambiar provincia y comprobar el archivo.
 
-// BLOQUE 6 · FormData y simulación de envío asíncrono.
+// ============================================================
+// BLOQUE 5 · CAMPOS DEPENDIENTES, RADIO, CHECKBOX Y ARCHIVOS
+// ============================================================
+
+// TODO 8: poblar municipios al cambiar provincia
+// y comprobar el archivo.
+
+
+// ============================================================
+// BLOQUE 6 · FORMDATA Y SIMULACIÓN DE ENVÍO ASÍNCRONO
+// ============================================================
+
 async function enviarSolicitud() {
-  // TODO 9: crear FormData, deshabilitar botón, try/catch/finally y mostrar resultado.
+
+    // TODO 9: crear FormData, deshabilitar botón,
+    // utilizar try/catch/finally y mostrar resultado.
+
 }
 
-// BLOQUE 7 · Persistencia y preferencias.
+
+// ============================================================
+// BLOQUE 7 · PERSISTENCIA Y PREFERENCIAS
+// ============================================================
+
 // TODO 10: guardar/restaurar un borrador SIN contraseñas ni archivos.
 // TODO 11: crear/borrar una cookie de preferencia de tema.
 
-// BLOQUE 8 · Accesibilidad y pruebas.
-// TODO 12: resumen enlazado de errores y gestión de foco.
-// Comprobar: campos vacíos, límites, teclado, formatos incorrectos y doble envío.
 
+// ============================================================
+// BLOQUE 8 · ACCESIBILIDAD Y PRUEBAS
+// ============================================================
+
+// TODO 12: resumen enlazado de errores y gestión de foco.
+
+// Comprobar:
+// - Campos vacíos.
+// - Valores límite.
+// - Navegación mediante teclado.
+// - Formatos incorrectos.
+// - Doble envío del formulario.
+
+
+// ============================================================
+// EVENTO CLICK DEL BOTÓN SIGUIENTE
+// ============================================================
+
+// Registramos una función que se ejecutará cada vez
+// que el usuario pulse el botón Siguiente.
 btnSiguiente.addEventListener("click", function () {
 
-  if (pasoActual < 3) {
-    pasoActual++;
-    mostrarPaso();
+    // Validamos todos los campos del paso actual.
+    // La función devuelve un valor booleano.
+    const valido = validarPaso(pasoActual);
 
-  }
+    // Si el paso contiene algún error...
+    if (!valido) {
 
+        // Terminamos la ejecución del evento.
+        // El usuario permanece en el mismo paso.
+        return;
+
+    }
+
+    // Comprobamos que todavía no estamos en el último paso.
+    if (pasoActual < 3) {
+
+        // Incrementamos el número del paso actual en una unidad.
+        pasoActual++;
+
+        // Actualizamos la interfaz para mostrar el nuevo paso.
+        mostrarPaso();
+
+    }
 
 });
 
+
+// ============================================================
+// EVENTO CLICK DEL BOTÓN ANTERIOR
+// ============================================================
+
+// Registramos el evento que permite retroceder un paso.
 btnAnterior.addEventListener("click", function () {
 
-  if (pasoActual > 1) {
-    pasoActual--;
-    mostrarPaso();
+    // Comprobamos que no estamos en el primer paso.
+    // Así evitamos que pasoActual pueda llegar a valer 0.
+    if (pasoActual > 1) {
 
-  }
+        // Restamos una unidad al número del paso actual.
+        pasoActual--;
 
- 
+        // Actualizamos la interfaz para mostrar el paso anterior.
+        mostrarPaso();
+
+    }
+
+    // No validamos los campos al retroceder.
+    // El usuario puede volver atrás aunque existan errores.
 
 });
 
-const controles = form.querySelectorAll("input, select, textarea");
 
-controles.forEach(function (campo){
+// ============================================================
+// REGISTRO DE EVENTOS EN LOS CONTROLES DEL FORMULARIO
+// ============================================================
 
-  campo.addEventListener("focus", function (){
-    console.log("FOCUS: ", campo.name);
-  });
+// Seleccionamos todos los input, select y textarea del formulario.
+const controles = form.querySelectorAll(
+    "input, select, textarea"
+);
+
+// Recorremos los controles para registrar los mismos eventos
+// en cada uno de ellos, evitando repetir código.
+controles.forEach(function (campo) {
+
+    // --------------------------------------------------------
+    // EVENTO FOCUS
+    // --------------------------------------------------------
+
+    // Se ejecuta cuando el campo recibe el foco.
+    // Por ejemplo, al hacer clic sobre él o acceder mediante Tab.
+    campo.addEventListener("focus", function () {
+
+        // Mostramos en consola el nombre del campo seleccionado.
+        console.log("FOCUS: ", campo.name);
+
+    });
 
 
-})
+    // --------------------------------------------------------
+    // EVENTO BLUR
+    // --------------------------------------------------------
 
+    // Se ejecuta cuando el campo pierde el foco.
+    // Por ejemplo, cuando el usuario pasa al siguiente campo.
+    campo.addEventListener("blur", function () {
+
+        // Mostramos en consola qué campo ha perdido el foco.
+        console.log("BLUR: ", campo.name);
+
+        // Validamos el campo cuando el usuario termina
+        // de interactuar con él y mostramos sus posibles errores.
+        pintarError(campo);
+
+    });
+
+
+    // --------------------------------------------------------
+    // EVENTO CHANGE
+    // --------------------------------------------------------
+
+    // Se ejecuta cuando el usuario confirma un cambio de valor.
+    //
+    // En un select, se produce al seleccionar otra opción.
+    // En un checkbox, al marcarlo o desmarcarlo.
+    // En un campo de texto, normalmente al perder el foco
+    // después de haber modificado su contenido.
+    campo.addEventListener("change", function () {
+
+        // Mostramos en consola el nombre del campo modificado.
+        console.log("CHANGE: ", campo.name);
+
+        // Más adelante utilizaremos este evento para cargar
+        // municipios, validar archivos y gestionar selecciones.
+
+    });
+
+
+    // --------------------------------------------------------
+    // EVENTO INPUT
+    // --------------------------------------------------------
+
+    // Se ejecuta cuando el usuario modifica el valor del control.
+    // En un campo de texto, normalmente con cada modificación,
+    // como escribir, borrar o pegar contenido.
+    campo.addEventListener("input", function () {
+
+        // Consultamos el atributo aria-invalid.
+        //
+        // getAttribute devuelve una cadena de texto o null.
+        // Comparamos su resultado con la cadena "true".
+        //
+        // tieneError será true si el campo estaba marcado
+        // anteriormente como incorrecto.
+        const tieneError =
+            campo.getAttribute("aria-invalid") === "true";
+
+        // Solo volvemos a validar mientras el campo tenga errores.
+        if (tieneError) {
+
+            // Comprobamos si el usuario ha corregido el problema.
+            // Si el valor ya es válido, desaparecerá el mensaje
+            // y aria-invalid pasará a ser "false".
+            pintarError(campo);
+
+        }
+
+        // De esta forma evitamos mostrar errores continuamente
+        // mientras el usuario rellena un campo por primera vez.
+
+    });
+
+});
+
+
+// ============================================================
+// EVENTO SUBMIT DEL FORMULARIO
+// ============================================================
+
+// El evento submit se ejecuta cuando se solicita
+// el envío del formulario.
+form.addEventListener("submit", function (event) {
+
+    // event es el objeto que contiene información sobre el evento.
+
+    // preventDefault() impide el comportamiento predeterminado
+    // del navegador: realizar el envío convencional del formulario.
+    //
+    // Esto nos permite controlar el envío mediante JavaScript
+    // sin que se produzca automáticamente una navegación.
+    event.preventDefault();
+
+    // Mostramos un mensaje para comprobar que el evento funciona.
+    console.log("se ha solicitado el envío del formulario");
+
+    // Más adelante validaremos todos los pasos y llamaremos
+    // a la función asíncrona enviarSolicitud().
+
+});
