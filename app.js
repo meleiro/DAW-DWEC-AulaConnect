@@ -1,5 +1,20 @@
 "use strict";
 
+const MUNICIPIOS = {
+    ourense: [
+        "Ourense",
+        "Allariz",
+        "Verín",
+        "O Carbilliño"
+    ],
+
+    pontevedra: [
+        "Vigo",
+        "Pontevedra",
+        "Redondela",
+        "Sanxenxo"
+    ]
+};
 // AULACONNECT
 
 // ============================================================
@@ -244,6 +259,11 @@ function mensajeDe(campo) {
  */
 function pintarError(campo) {
 
+
+    validarPersonalizado(campo);
+
+
+
     // Llamamos a mensajeDe() para obtener el posible error.
     // Si el campo es válido, recibiremos una cadena vacía.
     const mensaje = mensajeDe(campo);
@@ -394,6 +414,47 @@ function validarPaso(numero) {
 
 // TODO 7: validar teléfono, CP y coincidencia de contraseñas.
 
+function validarPersonalizado(campo){
+
+
+    campo.setCustomValidity("");
+
+
+    const valor = campo.value.trim();
+
+    if (campo.name === "telefono"){
+        if(valor !=="" && !PATRON_TELEFONO.test(valor)){
+            campo.setCustomValidity("Introduce un formato de teléfono válido");
+        }
+    }
+
+    if (campo.name === "cp"){
+        if(valor !=="" && !PATRON_CP.test(valor)){
+            campo.setCustomValidity("Introduce un formato de código pastal válido");
+        }
+    }
+
+    if (campo.name === "clave2"){
+        const claveOriginal = form.elements.clave.value;
+
+        if (campo.value !== "" &&
+            campo.value !== claveOriginal
+        ) {
+            campo.setCustomValidity("Las contraseñas no coinciden");
+        }
+    }
+
+}
+
+form.elements.clave.addEventListener("input", function(){
+
+    const claveRepetida = form.elements.clave2;
+
+    if (claveRepetida.value !== ""){
+        pintarError(claveRepetida);
+    }
+});
+
 
 // ============================================================
 // BLOQUE 5 · CAMPOS DEPENDIENTES, RADIO, CHECKBOX Y ARCHIVOS
@@ -402,6 +463,40 @@ function validarPaso(numero) {
 // TODO 8: poblar municipios al cambiar provincia
 // y comprobar el archivo.
 
+function actualizarMunicipios(){
+
+    const provincia = form.elements.provincia;
+    const municipio = form.elements.municipio;
+
+    const seleccion = provincia.value;
+
+    municipio.setCustomValidity("");
+    municipio.removeAttribute("aria-invalid");
+
+    document.getElementById("municipio-error").textContent="";
+
+    if (seleccion === ""){
+        municipio.add(new Option("Elige primero la provincia", ""));
+
+        municipio.disabled = true;
+
+        return;
+    }
+
+    municipio.add(new Option("Selecciona un municipio", ""));
+
+
+    const lista = MUNICIPIOS[seleccion] || [];
+
+    lista.forEach(function (nombre){
+        const opcion = new Option(nombre, nombre);
+
+        municipio.add(opcion);
+    });
+
+    municipio.disabled = false;
+
+}
 
 // ============================================================
 // BLOQUE 6 · FORMDATA Y SIMULACIÓN DE ENVÍO ASÍNCRONO
@@ -559,6 +654,9 @@ controles.forEach(function (campo) {
 
         // Más adelante utilizaremos este evento para cargar
         // municipios, validar archivos y gestionar selecciones.
+        if (campo.name === "provincia"){
+            actualizarMunicipios();
+        }
 
     });
 
