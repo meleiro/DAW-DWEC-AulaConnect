@@ -463,37 +463,64 @@ form.elements.clave.addEventListener("input", function(){
 // TODO 8: poblar municipios al cambiar provincia
 // y comprobar el archivo.
 
-function actualizarMunicipios(){
+function actualizarMunicipios() {
 
+    // Obtenemos los desplegables del formulario.
     const provincia = form.elements.provincia;
     const municipio = form.elements.municipio;
 
+    // Recuperamos el valor de la provincia seleccionada.
     const seleccion = provincia.value;
 
+    // Eliminamos todas las opciones anteriores del municipio.
+    municipio.replaceChildren();
+
+    // Eliminamos cualquier error personalizado anterior.
     municipio.setCustomValidity("");
+
+    // Eliminamos el atributo que indica un error de validación.
     municipio.removeAttribute("aria-invalid");
 
-    document.getElementById("municipio-error").textContent="";
+    // Limpiamos el mensaje de error mostrado en el HTML.
+    document.getElementById("municipio-error").textContent = "";
 
-    if (seleccion === ""){
-        municipio.add(new Option("Elige primero la provincia", ""));
+    // Comprobamos si el usuario ha seleccionado una provincia.
+    if (seleccion === "") {
 
+        // Añadimos una opción informativa con valor vacío.
+        municipio.add(
+            new Option("Elige primero la provincia", "")
+        );
+
+        // Deshabilitamos el desplegable de municipios.
         municipio.disabled = true;
 
+        // Terminamos la ejecución de la función.
         return;
+
     }
 
-    municipio.add(new Option("Selecciona un municipio", ""));
+    // Añadimos una opción inicial sin valor.
+    municipio.add(
+        new Option("Selecciona un municipio", "")
+    );
 
-
+    // Recuperamos el array de municipios de la provincia.
+    // Si no existe, utilizamos un array vacío.
     const lista = MUNICIPIOS[seleccion] || [];
 
-    lista.forEach(function (nombre){
+    // Recorremos todos los municipios de la provincia.
+    lista.forEach(function (nombre) {
+
+        // Creamos una opción con su texto visible y su valor.
         const opcion = new Option(nombre, nombre);
 
+        // Añadimos la opción al desplegable.
         municipio.add(opcion);
+
     });
 
+    // Habilitamos el desplegable de municipios.
     municipio.disabled = false;
 
 }
