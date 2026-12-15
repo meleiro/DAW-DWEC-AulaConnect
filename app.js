@@ -15,6 +15,10 @@ const MUNICIPIOS = {
         "Sanxenxo"
     ]
 };
+
+const MAX_ARCHIVO = 2 * 1024 * 1024;
+const TIPOS_ARCHIVO = ["application/pdf", "image/png", "image/jpg"];
+
 // AULACONNECT
 
 // ============================================================
@@ -260,6 +264,11 @@ function mensajeDe(campo) {
 function pintarError(campo) {
 
 
+    if (campo.name === "turno"){
+        return validarTurno();
+    }
+
+
     validarPersonalizado(campo);
 
 
@@ -422,6 +431,12 @@ function validarPersonalizado(campo){
 
     const valor = campo.value.trim();
 
+    if (campo.name === "foto"){
+        validarArchivo(campo);
+
+        return;
+    }
+
     if (campo.name === "telefono"){
         if(valor !=="" && !PATRON_TELEFONO.test(valor)){
             campo.setCustomValidity("Introduce un formato de teléfono válido");
@@ -431,6 +446,14 @@ function validarPersonalizado(campo){
     if (campo.name === "cp"){
         if(valor !=="" && !PATRON_CP.test(valor)){
             campo.setCustomValidity("Introduce un formato de código pastal válido");
+        }
+    }
+
+    if (campo.name === "correo"){
+        if (valor !== "" &&
+            !PATRON_CORREO.test(valor)
+        ){
+            campo.setCustomValidity("Introduce un correo válido");
         }
     }
 
@@ -529,6 +552,49 @@ function actualizarMunicipios() {
 // BLOQUE 6 · FORMDATA Y SIMULACIÓN DE ENVÍO ASÍNCRONO
 // ============================================================
 
+function mostrarRevision(){
+
+    const datos = new FormData(form);
+
+    const curso = form.elements.curso;
+
+    const nombreCurso = curso.selectedOptions[0].textContent.trim();
+
+    const modalidad = form.elements.modalidad;
+
+    const nombreModalidad = modalidad.selectedOptions[0].textContent.trim();
+
+    const archivo = form.elements.foto.files[0];
+
+    const resumen = [
+            `Nombre: ${datos.get('nombre')}`,
+            `Correo: ${datos.get('correo')}`,
+            `Edad: ${datos.get('edad')}`,
+            `Telefono: ${datos.get('telefono')}`,
+            `Curso: ${datos.get('curso')}`,
+            `Modalidad: ${datos.get('modalidad')}`,
+            `Provincia: ${datos.get('provincia')}`,
+            `CP: ${datos.get('cp')}`,
+            `Fecha inicio: ${datos.get('incio')}`,
+            `Turno: ${
+                datos.get("curso") === "manana"
+                  ? "Mañana"
+                  : "Tarde"
+            }`,
+            `Foto: ${ archivo ? archivo.name : "Sin foto"}`,
+            `Recibir novedades: ${datos.has("novedades") ? "Sí" : "No" }`,
+             `Observaciones: ${datos.get('comentarios') || "Sin comentarios"}`
+    ];
+
+
+    revision.textContent = resumen.join("\n");
+
+
+    
+
+
+}
+
 async function enviarSolicitud() {
 
     // TODO 9: crear FormData, deshabilitar botón,
@@ -589,6 +655,10 @@ btnSiguiente.addEventListener("click", function () {
         // Actualizamos la interfaz para mostrar el nuevo paso.
         mostrarPaso();
 
+    }
+
+    if (pasoActual === 3){
+        mostrarRevision();
     }
 
 });
@@ -676,8 +746,19 @@ controles.forEach(function (campo) {
     // después de haber modificado su contenido.
     campo.addEventListener("change", function () {
 
-        // Mostramos en consola el nombre del campo modificado.
-        console.log("CHANGE: ", campo.name);
+
+        if (campo.name === "foto"){
+            pintarError(campo);
+        }
+
+        if (campo.type === "checkbox"){
+            pintarError(campo);
+        }
+
+   
+        if (campo.name === "turno"){
+            validarTurno();
+        }
 
         // Más adelante utilizaremos este evento para cargar
         // municipios, validar archivos y gestionar selecciones.
@@ -749,3 +830,61 @@ form.addEventListener("submit", function (event) {
     // a la función asíncrona enviarSolicitud().
 
 });
+
+function validarTurno(){
+
+    const radios = form.querySelectorAll(
+       'input[name="turno"]' 
+    );
+
+    const seleccionado = form.querySelector(
+        'input[name="turno"]:checked' 
+    );
+
+    const error = document.getElementById("turno-error");
+
+    const valido = seleccionado != null;
+
+    if (valido){
+        error.textContent = "";
+    } else {
+        error.textContent = "Selecciona un turno";
+    }
+
+    radios.forEach(function (radio) {
+        radio.setAttribute(
+           "aria-invalid",
+           String(!valido) 
+        );
+    });
+
+    return valido;
+
+
+}
+
+function validarArchivo(campo){
+    const archivo = campo.files[0];
+
+    const info = document.getElementById("archivo-info");
+
+    campo.setCustomValidity("");
+
+    if (!archivo){
+        info.textContent = "";
+
+        return;
+    }
+
+    if (archivo.size > MAX_ARCHIVO) {
+        campo.setCustomValidity(" El archivo no puede superar los 2 MB");
+    } else if (!TIPOS_ARCHIVO.includes(archivo.type)){
+        campo.setCustomValidity(" Solo se admite jpg, png o pdf");
+
+    }
+
+    const tama = (archivo.size/1024).toFixed(2);
+
+    info.textContent=`${archivo.name} - ${tama} KB`;
+
+}
