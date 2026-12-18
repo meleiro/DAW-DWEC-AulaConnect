@@ -17,7 +17,11 @@ const MUNICIPIOS = {
 };
 
 const MAX_ARCHIVO = 2 * 1024 * 1024;
-const TIPOS_ARCHIVO = ["application/pdf", "image/png", "image/jpg"];
+const TIPOS_ARCHIVO = [
+    "application/pdf",
+    "image/png",
+    "image/jpeg"
+];
 
 // AULACONNECT
 
@@ -552,46 +556,82 @@ function actualizarMunicipios() {
 // BLOQUE 6 · FORMDATA Y SIMULACIÓN DE ENVÍO ASÍNCRONO
 // ============================================================
 
-function mostrarRevision(){
+function mostrarRevision() {
 
+    // Recopilamos los datos del formulario.
     const datos = new FormData(form);
 
+    // Recuperamos el elemento select del curso.
     const curso = form.elements.curso;
 
-    const nombreCurso = curso.selectedOptions[0].textContent.trim();
+    // Obtenemos el texto visible de la opción seleccionada.
+    const nombreCurso =
+        curso.selectedOptions[0].textContent.trim();
 
+    // Recuperamos la modalidad seleccionada.
     const modalidad = form.elements.modalidad;
 
-    const nombreModalidad = modalidad.selectedOptions[0].textContent.trim();
+    const nombreModalidad =
+        modalidad.selectedOptions[0].textContent.trim();
 
+    // Recuperamos la provincia seleccionada.
+    const provincia = form.elements.provincia;
+
+    const nombreProvincia =
+        provincia.selectedOptions[0].textContent.trim();
+
+    // Recuperamos el archivo seleccionado.
     const archivo = form.elements.foto.files[0];
 
+    // Construimos las líneas del resumen.
     const resumen = [
-            `Nombre: ${datos.get('nombre')}`,
-            `Correo: ${datos.get('correo')}`,
-            `Edad: ${datos.get('edad')}`,
-            `Telefono: ${datos.get('telefono')}`,
-            `Curso: ${datos.get('curso')}`,
-            `Modalidad: ${datos.get('modalidad')}`,
-            `Provincia: ${datos.get('provincia')}`,
-            `CP: ${datos.get('cp')}`,
-            `Fecha inicio: ${datos.get('inicio')}`,
-            `Turno: ${
-                datos.get("turno") === "manana"
-                  ? "Mañana"
-                  : "Tarde"
-            }`,
-            `Foto: ${ archivo ? archivo.name : "Sin foto"}`,
-            `Recibir novedades: ${datos.has("novedades") ? "Sí" : "No" }`,
-             `Observaciones: ${datos.get('comentarios') || "Sin comentarios"}`
+
+        `Nombre: ${datos.get("nombre")}`,
+
+        `Correo: ${datos.get("correo")}`,
+
+        `Edad: ${datos.get("edad")}`,
+
+        `Teléfono: ${datos.get("telefono")}`,
+
+        `Curso: ${nombreCurso}`,
+
+        `Modalidad: ${nombreModalidad}`,
+
+        `Provincia: ${nombreProvincia}`,
+
+        `Municipio: ${datos.get("municipio")}`,
+
+        `CP: ${datos.get("cp")}`,
+
+        `Fecha inicio: ${datos.get("inicio")}`,
+
+        `Turno: ${
+            datos.get("turno") === "manana"
+                ? "Mañana"
+                : "Tarde"
+        }`,
+
+        `Documento: ${
+            archivo ? archivo.name : "Sin documento"
+        }`,
+
+        `Condiciones aceptadas: ${
+            datos.has("acepta") ? "Sí" : "No"
+        }`,
+
+        `Recibir novedades: ${
+            datos.has("novedades") ? "Sí" : "No"
+        }`,
+
+        `Observaciones: ${
+            datos.get("comentarios") || "Sin comentarios"
+        }`
+
     ];
 
-
+    // Unimos los elementos del array con saltos de línea.
     revision.textContent = resumen.join("\n");
-
-
-    
-
 
 }
 
