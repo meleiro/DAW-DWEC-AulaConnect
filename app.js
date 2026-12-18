@@ -575,7 +575,7 @@ function mostrarRevision(){
             `Modalidad: ${datos.get('modalidad')}`,
             `Provincia: ${datos.get('provincia')}`,
             `CP: ${datos.get('cp')}`,
-            `Fecha inicio: ${datos.get('incio')}`,
+            `Fecha inicio: ${datos.get('inicio')}`,
             `Turno: ${
                 datos.get("curso") === "manana"
                   ? "Mañana"
