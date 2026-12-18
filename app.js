@@ -635,10 +635,74 @@ function mostrarRevision() {
 
 }
 
+function simularServidor(datos){
+
+    return new Promise( function (resolve, reject) {
+
+        setTimeout(function() {
+
+            const correo = datos.get("correo");
+
+            if (correo === "duplicado@correo.es"){
+                reject (
+                    new Error("El correo ya está registrado")
+                );
+                return;
+            }
+
+            resolve({
+                correcto: true,
+                mensaje: "Inscripción con éxito"
+            });
+         
+        }, 2000);
+    });
+
+
+}
+
+function simularServidor2(){
+
+    return new Promise( function (resolve, reject) {
+
+        setTimeout(function() {
+
+           resolve("Inscripción realizada");
+         
+        }, 2000);
+    });
+
+
+}
+
+async function enviarSolicitud2() {
+
+    estado.textContent = "Enviando solicitud...";
+
+    simularServidor2().then(function (respuesta){
+        estado.textContent  = respuesta;
+    });
+
+
+}
+
 async function enviarSolicitud() {
 
     // TODO 9: crear FormData, deshabilitar botón,
     // utilizar try/catch/finally y mostrar resultado.
+
+    const datos = new FormData(form);
+
+    datos.delete("clave2");
+
+    estado.textContent = "Enviando solicitud ... ";
+
+    const respuesta = await simularServidor(datos);
+
+    estado.textContent = respuesta.mensaje;
+
+
+
 
 }
 
@@ -866,8 +930,15 @@ form.addEventListener("submit", function (event) {
     // Mostramos un mensaje para comprobar que el evento funciona.
     console.log("se ha solicitado el envío del formulario");
 
+
+    if (pasoActual !== 3){
+        return;
+    }
+
     // Más adelante validaremos todos los pasos y llamaremos
     // a la función asíncrona enviarSolicitud().
+
+    enviarSolicitud();
 
 });
 
