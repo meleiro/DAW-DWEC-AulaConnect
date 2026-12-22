@@ -1,11 +1,13 @@
 "use strict";
 
+// Relacionamos cada provincia con un array de municipios
+// para construir el desplegable dependiente.
 const MUNICIPIOS = {
     ourense: [
         "Ourense",
         "Allariz",
         "Verín",
-        "O Carbilliño"
+        "O Carballiño"
     ],
 
     pontevedra: [
@@ -16,12 +18,17 @@ const MUNICIPIOS = {
     ]
 };
 
+// Tamaño máximo del archivo expresado en bytes: 2 MB.
 const MAX_ARCHIVO = 2 * 1024 * 1024;
+
+// Tipos MIME admitidos.
+// El navegador proporciona este dato mediante File.type.
 const TIPOS_ARCHIVO = [
     "application/pdf",
     "image/png",
     "image/jpeg"
 ];
+
 
 // AULACONNECT
 
@@ -41,10 +48,19 @@ const btnSiguiente = document.getElementById("siguiente");
 const btnAnterior = document.getElementById("anterior");
 const btnEnviar = document.getElementById("enviar");
 
+// Referencia al botón que permite guardar un borrador.
+const btnGuardar = document.getElementById("guardar");
+
 // Contenedores donde mostraremos información al usuario.
 const resumenErrores = document.getElementById("resumen-errores");
 const revision = document.getElementById("revision");
 const estado = document.getElementById("estado");
+
+// Contenedor de mensajes relacionados con el almacenamiento local.
+const almacenamiento = document.getElementById("almacenamiento");
+
+// Clave que identifica el borrador dentro de localStorage.
+const CLAVE_BORRADOR = "aulaconnect_borrador";
 
 
 // ============================================================
@@ -267,15 +283,17 @@ function mensajeDe(campo) {
  */
 function pintarError(campo) {
 
+    // Los botones radio del turno se validan conjuntamente,
+    // ya que pertenecen al mismo grupo de selección.
+    if (campo.name === "turno") {
 
-    if (campo.name === "turno"){
         return validarTurno();
+
     }
 
-
+    // Aplicamos las restricciones personalizadas antes
+    // de consultar el estado de validación del campo.
     validarPersonalizado(campo);
-
-
 
     // Llamamos a mensajeDe() para obtener el posible error.
     // Si el campo es válido, recibiremos una cadena vacía.
@@ -396,8 +414,9 @@ function validarPaso(numero) {
 
     });
 
-    // Si hemos encontrado algún campo incorrecto...
-    if (primerError !== null) {
+    // Comprobamos si existe algún error y si el paso está visible.
+    // No podemos establecer el foco sobre un campo oculto.
+    if (primerError !== null && !paso.hidden) {
 
         // Situamos el foco sobre el primer campo con errores.
         // Así facilitamos que el usuario comience a corregirlos.
@@ -418,68 +437,172 @@ function validarPaso(numero) {
 // BLOQUE 3 · EVENTOS: BLUR, INPUT, CHANGE, SUBMIT
 // ============================================================
 
-// TODO 6: registrar listeners y utilizar preventDefault() al enviar.
+// Los eventos de los controles se registran en la parte final
+// del archivo, una vez declaradas las funciones de validación.
 
 
 // ============================================================
 // BLOQUE 4 · EXPRESIONES REGULARES Y COHERENCIA
 // ============================================================
 
-// TODO 7: validar teléfono, CP y coincidencia de contraseñas.
+/**
+ * Aplica restricciones de validación adicionales a las
+ * establecidas mediante los atributos del HTML.
+ *
+ * Utiliza expresiones regulares, compara valores entre campos
+ * y delega la validación de archivos en una función específica.
+ *
+ * @param {HTMLElement} campo - Control que queremos validar.
+ */
+function validarPersonalizado(campo) {
 
-function validarPersonalizado(campo){
-
-
+    // Eliminamos cualquier mensaje de error personalizado anterior.
+    //
+    // Es importante realizar esta operación antes de volver a validar,
+    // ya que el usuario podría haber corregido el error.
+    //
+    // Una cadena vacía indica que no existe un error personalizado.
     campo.setCustomValidity("");
 
-
+    // Recuperamos el valor del campo eliminando los espacios
+    // en blanco situados al principio y al final.
+    //
+    // trim() no modifica directamente el valor del input.
+    // Devuelve una nueva cadena de texto.
     const valor = campo.value.trim();
 
-    if (campo.name === "foto"){
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL ARCHIVO
+    // --------------------------------------------------------
+
+    // Comprobamos si el campo corresponde al archivo adjunto.
+    if (campo.name === "foto") {
+
+        // Delegamos la validación en una función específica.
         validarArchivo(campo);
 
+        // Terminamos la ejecución porque el archivo no necesita
+        // ninguna de las validaciones de texto posteriores.
         return;
+
     }
 
-    if (campo.name === "telefono"){
-        if(valor !=="" && !PATRON_TELEFONO.test(valor)){
-            campo.setCustomValidity("Introduce un formato de teléfono válido");
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL TELÉFONO
+    // --------------------------------------------------------
+
+    if (campo.name === "telefono") {
+
+        // Comprobamos que el usuario ha introducido algún contenido.
+        //
+        // El método test() de una expresión regular devuelve:
+        // true  -> el valor cumple el patrón.
+        // false -> el valor no cumple el patrón.
+        //
+        // El operador ! invierte el resultado de test().
+        if (valor !== "" && !PATRON_TELEFONO.test(valor)) {
+
+            // Establecemos un mensaje de error personalizado.
+            // El campo pasará a tener validity.customError = true.
+            campo.setCustomValidity(
+                "Introduce un formato de teléfono válido"
+            );
+
         }
+
     }
 
-    if (campo.name === "cp"){
-        if(valor !=="" && !PATRON_CP.test(valor)){
-            campo.setCustomValidity("Introduce un formato de código pastal válido");
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL CÓDIGO POSTAL
+    // --------------------------------------------------------
+
+    if (campo.name === "cp") {
+
+        // Comprobamos que el código postal está formado
+        // exactamente por cinco cifras.
+        if (valor !== "" && !PATRON_CP.test(valor)) {
+
+            campo.setCustomValidity(
+                "Introduce un formato de código postal válido"
+            );
+
         }
+
     }
 
-    if (campo.name === "correo"){
-        if (valor !== "" &&
-            !PATRON_CORREO.test(valor)
-        ){
-            campo.setCustomValidity("Introduce un correo válido");
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL CORREO ELECTRÓNICO
+    // --------------------------------------------------------
+
+    if (campo.name === "correo") {
+
+        // Aplicamos una expresión regular adicional a la
+        // validación nativa del input de tipo email.
+        if (valor !== "" && !PATRON_CORREO.test(valor)) {
+
+            campo.setCustomValidity(
+                "Introduce un correo válido"
+            );
+
         }
+
     }
 
-    if (campo.name === "clave2"){
+    // --------------------------------------------------------
+    // VALIDACIÓN DE LA CONFIRMACIÓN DE CONTRASEÑA
+    // --------------------------------------------------------
+
+    if (campo.name === "clave2") {
+
+        // form.elements permite acceder a los controles
+        // del formulario mediante su atributo name.
+        //
+        // Recuperamos el valor de la contraseña original.
         const claveOriginal = form.elements.clave.value;
 
-        if (campo.value !== "" &&
+        // Comprobamos que la confirmación no está vacía
+        // y que su contenido coincide con la contraseña original.
+        //
+        // Utilizamos el valor original sin trim(), ya que
+        // los espacios pueden formar parte de una contraseña.
+        if (
+            campo.value !== "" &&
             campo.value !== claveOriginal
         ) {
-            campo.setCustomValidity("Las contraseñas no coinciden");
+
+            campo.setCustomValidity(
+                "Las contraseñas no coinciden"
+            );
+
         }
+
     }
 
 }
 
-form.elements.clave.addEventListener("input", function(){
 
+// ------------------------------------------------------------
+// VALIDACIÓN AL MODIFICAR LA CONTRASEÑA ORIGINAL
+// ------------------------------------------------------------
+
+// Registramos el evento input sobre la contraseña original.
+//
+// Si el usuario modifica la contraseña después de haberla
+// confirmado, debemos volver a comprobar la confirmación.
+form.elements.clave.addEventListener("input", function () {
+
+    // Recuperamos el campo de confirmación de contraseña.
     const claveRepetida = form.elements.clave2;
 
-    if (claveRepetida.value !== ""){
+    // Solo realizamos la comprobación si el usuario ya ha
+    // introducido algún contenido en la confirmación.
+    if (claveRepetida.value !== "") {
+
+        // Volvemos a validar y mostrar el posible error.
         pintarError(claveRepetida);
+
     }
+
 });
 
 
@@ -487,9 +610,10 @@ form.elements.clave.addEventListener("input", function(){
 // BLOQUE 5 · CAMPOS DEPENDIENTES, RADIO, CHECKBOX Y ARCHIVOS
 // ============================================================
 
-// TODO 8: poblar municipios al cambiar provincia
-// y comprobar el archivo.
-
+/**
+ * Actualiza las opciones del desplegable de municipios
+ * en función de la provincia seleccionada.
+ */
 function actualizarMunicipios() {
 
     // Obtenemos los desplegables del formulario.
@@ -552,38 +676,71 @@ function actualizarMunicipios() {
 
 }
 
+
 // ============================================================
 // BLOQUE 6 · FORMDATA Y SIMULACIÓN DE ENVÍO ASÍNCRONO
 // ============================================================
 
+/**
+ * Genera un resumen con los datos introducidos por el usuario
+ * antes de realizar el envío definitivo de la inscripción.
+ *
+ * Las contraseñas no se incluyen en el resumen.
+ */
 function mostrarRevision() {
 
-    // Recopilamos los datos del formulario.
+    // Recopilamos los datos del formulario mediante FormData.
+    //
+    // FormData permite acceder a los valores de los controles
+    // mediante sus atributos name.
     const datos = new FormData(form);
 
     // Recuperamos el elemento select del curso.
+    //
+    // form.elements.curso devuelve el elemento HTML completo,
+    // no solamente el valor de la opción seleccionada.
     const curso = form.elements.curso;
 
     // Obtenemos el texto visible de la opción seleccionada.
+    //
+    // selectedOptions devuelve una colección con las opciones
+    // que se encuentran seleccionadas.
+    //
+    // [0] permite acceder a la primera opción seleccionada.
+    // textContent recupera el texto visible de dicha opción.
+    // trim() elimina los espacios exteriores.
     const nombreCurso =
         curso.selectedOptions[0].textContent.trim();
 
-    // Recuperamos la modalidad seleccionada.
+    // Recuperamos el elemento select de la modalidad.
     const modalidad = form.elements.modalidad;
 
+    // Obtenemos el texto visible de la modalidad seleccionada.
     const nombreModalidad =
         modalidad.selectedOptions[0].textContent.trim();
 
-    // Recuperamos la provincia seleccionada.
+    // Recuperamos el elemento select de la provincia.
     const provincia = form.elements.provincia;
 
+    // Obtenemos el texto visible de la provincia seleccionada.
     const nombreProvincia =
         provincia.selectedOptions[0].textContent.trim();
 
-    // Recuperamos el archivo seleccionado.
+    // Recuperamos el archivo seleccionado por el usuario.
+    //
+    // files contiene una colección de archivos seleccionados.
+    // Accedemos al primero mediante el índice 0.
+    //
+    // Si no existe ningún archivo, obtendremos undefined.
     const archivo = form.elements.foto.files[0];
 
-    // Construimos las líneas del resumen.
+    // Construimos un array con las diferentes líneas del resumen.
+    //
+    // Utilizamos template literals para incorporar variables
+    // y expresiones dentro de las cadenas de texto.
+    //
+    // datos.get() permite recuperar el valor de un campo
+    // mediante su nombre.
     const resumen = [
 
         `Nombre: ${datos.get("nombre")}`,
@@ -594,6 +751,8 @@ function mostrarRevision() {
 
         `Teléfono: ${datos.get("telefono")}`,
 
+        // Utilizamos el texto visible de los select
+        // en lugar del valor interno de sus opciones.
         `Curso: ${nombreCurso}`,
 
         `Modalidad: ${nombreModalidad}`,
@@ -606,16 +765,24 @@ function mostrarRevision() {
 
         `Fecha inicio: ${datos.get("inicio")}`,
 
+        // Utilizamos un operador ternario para mostrar
+        // un texto diferente según el turno seleccionado.
         `Turno: ${
             datos.get("turno") === "manana"
                 ? "Mañana"
                 : "Tarde"
         }`,
 
+        // Si existe un archivo, mostramos su nombre.
+        // En caso contrario, mostramos un texto alternativo.
         `Documento: ${
             archivo ? archivo.name : "Sin documento"
         }`,
 
+        // has() comprueba si existe una entrada con ese nombre.
+        //
+        // Los checkbox desmarcados no se incluyen normalmente
+        // en el objeto FormData.
         `Condiciones aceptadas: ${
             datos.has("acepta") ? "Sí" : "No"
         }`,
@@ -624,85 +791,259 @@ function mostrarRevision() {
             datos.has("novedades") ? "Sí" : "No"
         }`,
 
+        // El operador || permite utilizar un texto alternativo
+        // cuando el contenido de observaciones está vacío.
         `Observaciones: ${
             datos.get("comentarios") || "Sin comentarios"
         }`
 
     ];
 
-    // Unimos los elementos del array con saltos de línea.
+    // join() convierte el array en una cadena de texto.
+    //
+    // Utilizamos "\n" como separador para introducir
+    // un salto de línea entre los elementos del array.
+    //
+    // textContent incorpora el resultado como texto,
+    // sin interpretarlo como código HTML.
     revision.textContent = resumen.join("\n");
 
 }
 
-function simularServidor(datos){
 
-    return new Promise( function (resolve, reject) {
+/**
+ * Simula una petición a un servidor mediante una promesa.
+ *
+ * Después de aproximadamente dos segundos, devuelve
+ * una respuesta satisfactoria o rechaza la operación.
+ *
+ * @param {FormData} datos - Datos de la inscripción.
+ * @returns {Promise} Promesa con el resultado de la operación.
+ */
+function simularServidor(datos) {
 
-        setTimeout(function() {
+    // Creamos una nueva promesa.
+    //
+    // Una promesa representa el resultado futuro
+    // de una operación que puede tardar en completarse.
+    //
+    // El constructor recibe una función con dos parámetros:
+    //
+    // resolve -> permite resolver la promesa correctamente.
+    // reject  -> permite rechazar la promesa cuando hay un error.
+    return new Promise(function (resolve, reject) {
 
+        // setTimeout() permite programar la ejecución
+        // de una función después de un tiempo determinado.
+        //
+        // El tiempo se expresa en milisegundos.
+        // 2000 milisegundos equivalen a 2 segundos.
+        setTimeout(function () {
+
+            // Recuperamos el correo electrónico del FormData.
             const correo = datos.get("correo");
 
-            if (correo === "duplicado@correo.es"){
-                reject (
+            // Simulamos que un correo concreto ya se encuentra
+            // registrado en el sistema.
+            //
+            // Esto nos permite reproducir un error de forma
+            // controlada durante las pruebas de la aplicación.
+            if (correo === "duplicado@correo.es") {
+
+                // Rechazamos la promesa mediante reject().
+                //
+                // new Error() crea un objeto que representa
+                // una excepción y contiene un mensaje descriptivo.
+                reject(
                     new Error("El correo ya está registrado")
                 );
+
+                // Terminamos la ejecución del callback.
+                // Así evitamos ejecutar el resolve posterior.
                 return;
+
             }
 
+            // Si no se ha producido ningún error,
+            // resolvemos la promesa mediante resolve().
+            //
+            // En este caso devolvemos un objeto JavaScript
+            // con información sobre el resultado.
             resolve({
+
                 correcto: true,
+
                 mensaje: "Inscripción con éxito"
+
             });
-         
-        }, 2000);
-    });
 
+        }, 2000);
+
+    });
 
 }
 
-function simularServidor2(){
 
-    return new Promise( function (resolve, reject) {
+/**
+ * Simula una segunda operación asíncrona.
+ *
+ * Esta función permite practicar el funcionamiento
+ * de las promesas mediante el método then().
+ *
+ * @returns {Promise} Promesa que se resuelve con una cadena.
+ */
+function simularServidor2() {
 
-        setTimeout(function() {
+    // Creamos una promesa que devolverá un mensaje de texto.
+    return new Promise(function (resolve, reject) {
 
-           resolve("Inscripción realizada");
-         
+        // Simulamos un tiempo de espera de dos segundos.
+        setTimeout(function () {
+
+            // Resolvemos la promesa proporcionando
+            // directamente una cadena de texto.
+            //
+            // A diferencia de simularServidor(), esta función
+            // no devuelve un objeto ni contempla un rechazo.
+            resolve("Inscripción realizada");
+
         }, 2000);
-    });
 
+    });
 
 }
 
+
+/**
+ * Ejemplo de envío utilizando el método then().
+ *
+ * Permite comparar el tratamiento de promesas mediante
+ * funciones callback con la utilización de async y await.
+ */
 async function enviarSolicitud2() {
 
+    // Mostramos un mensaje mientras esperamos el resultado.
     estado.textContent = "Enviando solicitud...";
 
-    simularServidor2().then(function (respuesta){
-        estado.textContent  = respuesta;
+    // Llamamos a una función que devuelve una promesa.
+    //
+    // then() recibe una función que se ejecutará cuando
+    // la promesa se resuelva correctamente.
+    //
+    // El parámetro respuesta contiene el valor que hemos
+    // proporcionado anteriormente mediante resolve().
+    simularServidor2().then(function (respuesta) {
+
+        // Mostramos el resultado recibido.
+        estado.textContent = respuesta;
+
     });
 
+    // Las instrucciones que se escribiesen después de then()
+    // podrían ejecutarse antes de recibir la respuesta.
+    //
+    // En este ejemplo no necesitamos utilizar await,
+    // puesto que gestionamos el resultado mediante then().
 
 }
 
+
+/**
+ * Realiza el envío asíncrono de la inscripción.
+ *
+ * Gestiona los estados de espera, éxito y error,
+ * evitando que se produzcan varios envíos simultáneos.
+ *
+ * Utiliza async, await, try, catch y finally.
+ */
 async function enviarSolicitud() {
 
-    // TODO 9: crear FormData, deshabilitar botón,
-    // utilizar try/catch/finally y mostrar resultado.
+    // Comprobamos si el botón de envío está deshabilitado.
+    //
+    // Si está deshabilitado, consideramos que ya existe
+    // una operación de envío en curso.
+    if (btnEnviar.disabled) {
 
+        // Terminamos la función para evitar otro envío.
+        return;
+
+    }
+
+    // Recopilamos los datos actuales del formulario.
     const datos = new FormData(form);
 
+    // Eliminamos la confirmación de contraseña del FormData.
+    //
+    // La confirmación se utiliza para validar el formulario,
+    // pero no es necesario incluirla en los datos del envío.
+    //
+    // delete() elimina la entrada del objeto FormData,
+    // no modifica directamente el campo del formulario.
     datos.delete("clave2");
 
-    estado.textContent = "Enviando solicitud ... ";
+    // Deshabilitamos el botón de envío para evitar
+    // que el usuario realice varias solicitudes simultáneas.
+    btnEnviar.disabled = true;
 
-    const respuesta = await simularServidor(datos);
+    // Deshabilitamos el botón Anterior para evitar
+    // que se modifiquen los datos durante la operación.
+    btnAnterior.disabled = true;
 
-    estado.textContent = respuesta.mensaje;
+    // Informamos al usuario de que el envío está en curso.
+    estado.textContent = "Enviando solicitud ...";
 
+    // El bloque try contiene las instrucciones que pueden
+    // provocar una excepción durante su ejecución.
+    try {
 
+        // Llamamos a la función que simula el servidor.
+        //
+        // await suspende temporalmente la ejecución de
+        // esta función asíncrona hasta que la promesa
+        // se resuelve o se rechaza.
+        //
+        // Durante la espera, el navegador puede continuar
+        // atendiendo otros eventos y operaciones.
+        //
+        // Si la promesa se resuelve, su resultado se
+        // almacena directamente en la variable respuesta.
+        const respuesta = await simularServidor(datos);
 
+        // La respuesta es un objeto JavaScript.
+        //
+        // Accedemos a su propiedad mensaje para mostrar
+        // el resultado satisfactorio de la operación.
+        estado.textContent = respuesta.mensaje;
+
+    } catch (error) {
+
+        // El bloque catch se ejecuta cuando se produce
+        // una excepción dentro del bloque try.
+        //
+        // También se ejecutará si la promesa que estamos
+        // esperando mediante await es rechazada.
+        //
+        // El parámetro error contiene el objeto Error
+        // que hemos recibido.
+        //
+        // error.message permite recuperar su mensaje.
+        estado.textContent = `Error: ${error.message}`;
+
+    } finally {
+
+        // El bloque finally se ejecuta tanto si la operación
+        // termina correctamente como si se produce un error.
+        //
+        // Lo utilizamos para realizar operaciones de limpieza
+        // y restaurar el estado de la interfaz.
+
+        // Habilitamos nuevamente el botón de envío.
+        btnEnviar.disabled = false;
+
+        // Permitimos volver a los pasos anteriores.
+        btnAnterior.disabled = false;
+
+    }
 
 }
 
@@ -711,8 +1052,123 @@ async function enviarSolicitud() {
 // BLOQUE 7 · PERSISTENCIA Y PREFERENCIAS
 // ============================================================
 
-// TODO 10: guardar/restaurar un borrador SIN contraseñas ni archivos.
-// TODO 11: crear/borrar una cookie de preferencia de tema.
+// TODO 10: guardar y restaurar un borrador sin contraseñas
+// ni archivos adjuntos.
+
+
+/**
+ * Construye un objeto JavaScript con los datos que queremos
+ * conservar como borrador de la inscripción.
+ *
+ * No es necesario que el formulario esté completo o sea válido
+ * para poder guardar un borrador.
+ *
+ * @returns {Object} Objeto con los datos del borrador.
+ */
+function obtenerBorrador() {
+
+    // Creamos un objeto JavaScript.
+    //
+    // Cada propiedad del objeto contiene el valor actual
+    // de un campo del formulario.
+    //
+    // form.elements permite acceder a los controles
+    // mediante su atributo name.
+    //
+    // value permite recuperar el contenido de cada control.
+    const borrador = {
+
+        nombre: form.elements.nombre.value,
+
+        correo: form.elements.correo.value,
+
+        telefono: form.elements.telefono.value
+
+    };
+
+    // Devolvemos el objeto para que pueda ser utilizado
+    // por otras funciones de la aplicación.
+    //
+    // En este punto todavía no hemos guardado ningún dato
+    // en el almacenamiento del navegador.
+    return borrador;
+
+}
+
+
+/**
+ * Guarda los datos del borrador en el almacenamiento local
+ * del navegador mediante localStorage.
+ *
+ * Los datos permanecen almacenados aunque el usuario
+ * recargue la página o cierre el navegador.
+ */
+function guardarBorrador() {
+
+    // Llamamos a obtenerBorrador() para recuperar
+    // un objeto con los datos actuales del formulario.
+    const borrador = obtenerBorrador();
+
+    // Utilizamos try y catch porque el almacenamiento
+    // de datos puede provocar excepciones.
+    try {
+
+        // localStorage almacena cadenas de texto.
+        //
+        // No podemos almacenar directamente un objeto
+        // conservando su estructura JavaScript.
+        //
+        // JSON.stringify() convierte el objeto borrador
+        // en una cadena de texto con formato JSON.
+        const texto = JSON.stringify(borrador);
+
+        // Guardamos la cadena JSON en localStorage.
+        //
+        // setItem() recibe dos parámetros:
+        //
+        // 1. La clave que identifica el dato almacenado.
+        // 2. El valor que queremos almacenar.
+        //
+        // Si ya existe un dato con esa misma clave,
+        // su contenido será sustituido por el nuevo valor.
+        localStorage.setItem(CLAVE_BORRADOR, texto);
+
+        // Mostramos un mensaje de confirmación al usuario.
+        almacenamiento.textContent =
+            "Borrador guardado correctamente";
+
+    } catch (error) {
+
+        // Este bloque se ejecutará si se produce algún error
+        // al convertir o almacenar los datos.
+        //
+        // Por ejemplo, si el navegador restringe el acceso
+        // a localStorage o se supera su capacidad disponible.
+        almacenamiento.textContent =
+            "No se ha podido guardar el borrador";
+
+    }
+
+}
+
+
+// Registramos el evento click del botón Guardar borrador.
+//
+// Pasamos guardarBorrador sin paréntesis porque queremos
+// proporcionar una referencia a la función.
+//
+// El navegador ejecutará la función cuando el usuario
+// pulse el botón.
+btnGuardar.addEventListener("click", guardarBorrador);
+
+
+// TODO: implementar la recuperación del borrador mediante
+// localStorage.getItem() y JSON.parse().
+
+// TODO: implementar la eliminación del borrador mediante
+// localStorage.removeItem().
+
+// TODO 11: crear y borrar una cookie de preferencia de tema.
 
 
 // ============================================================
@@ -761,8 +1217,16 @@ btnSiguiente.addEventListener("click", function () {
 
     }
 
-    if (pasoActual === 3){
+    // Comprobamos si hemos llegado al paso de revisión.
+    if (pasoActual === 3) {
+
+        // Generamos el resumen con los datos actuales.
+        //
+        // La función se ejecutará cada vez que lleguemos
+        // al tercer paso, por lo que el resumen se actualizará
+        // si el usuario modifica algún dato anteriormente.
         mostrarRevision();
+
     }
 
 });
@@ -850,24 +1314,43 @@ controles.forEach(function (campo) {
     // después de haber modificado su contenido.
     campo.addEventListener("change", function () {
 
+        // Comprobamos si el control corresponde al archivo.
+        if (campo.name === "foto") {
 
-        if (campo.name === "foto"){
+            // Validamos el archivo cuando el usuario
+            // selecciona o cambia un documento.
+            //
+            // pintarError() llamará a validarPersonalizado(),
+            // que a su vez llamará a validarArchivo().
             pintarError(campo);
+
         }
 
-        if (campo.type === "checkbox"){
+        // Comprobamos si el control es un checkbox.
+        if (campo.type === "checkbox") {
+
+            // Validamos el campo inmediatamente después
+            // de marcarlo o desmarcarlo.
             pintarError(campo);
+
         }
 
-   
-        if (campo.name === "turno"){
+        // Comprobamos si el control pertenece al grupo turno.
+        if (campo.name === "turno") {
+
+            // Validamos conjuntamente todos los botones radio
+            // que pertenecen al grupo de selección.
             validarTurno();
+
         }
 
-        // Más adelante utilizaremos este evento para cargar
-        // municipios, validar archivos y gestionar selecciones.
-        if (campo.name === "provincia"){
+        // Comprobamos si ha cambiado la provincia seleccionada.
+        if (campo.name === "provincia") {
+
+            // Reconstruimos las opciones del desplegable
+            // de municipios en función de la nueva provincia.
             actualizarMunicipios();
+
         }
 
     });
@@ -918,84 +1401,230 @@ controles.forEach(function (campo) {
 // el envío del formulario.
 form.addEventListener("submit", function (event) {
 
-    // event es el objeto que contiene información sobre el evento.
-
     // preventDefault() impide el comportamiento predeterminado
-    // del navegador: realizar el envío convencional del formulario.
+    // asociado al evento.
     //
-    // Esto nos permite controlar el envío mediante JavaScript
-    // sin que se produzca automáticamente una navegación.
+    // En este caso evitamos que el navegador envíe el formulario
+    // de manera tradicional y recargue o cambie la página.
+    //
+    // Gestionaremos el envío mediante JavaScript.
     event.preventDefault();
 
-    // Mostramos un mensaje para comprobar que el evento funciona.
+    // Registramos que se ha solicitado el envío del formulario.
     console.log("se ha solicitado el envío del formulario");
 
+    // Comprobamos dos condiciones:
+    //
+    // 1. Que el usuario se encuentra en el tercer paso.
+    // 2. Que no existe otro envío en curso.
+    //
+    // El operador || indica que basta con que una de las
+    // condiciones sea verdadera para ejecutar el return.
+    if (pasoActual !== 3 || btnEnviar.disabled) {
 
-    if (pasoActual !== 3){
+        // Terminamos la ejecución del evento.
         return;
+
     }
 
-    // Más adelante validaremos todos los pasos y llamaremos
-    // a la función asíncrona enviarSolicitud().
-
+    // Iniciamos el proceso de envío asíncrono.
+    //
+    // La función enviarSolicitud() se encargará de recopilar
+    // los datos, gestionar la promesa y mostrar el resultado.
     enviarSolicitud();
 
 });
 
-function validarTurno(){
 
+// ============================================================
+// VALIDACIÓN DEL GRUPO DE BOTONES RADIO
+// ============================================================
+
+/**
+ * Comprueba si el usuario ha seleccionado alguna opción
+ * del grupo de botones radio correspondiente al turno.
+ *
+ * Todos los botones radio del grupo comparten el mismo name.
+ *
+ * @returns {boolean} true si existe un turno seleccionado.
+ */
+function validarTurno() {
+
+    // Seleccionamos todos los botones radio del formulario
+    // cuyo atributo name es "turno".
+    //
+    // querySelectorAll() devuelve una colección de elementos.
     const radios = form.querySelectorAll(
-       'input[name="turno"]' 
+        'input[name="turno"]'
     );
 
+    // Buscamos únicamente el botón radio seleccionado.
+    //
+    // La pseudoclase :checked permite seleccionar controles
+    // que se encuentran marcados.
+    //
+    // querySelector() devuelve el primer elemento que cumple
+    // el selector o null si no encuentra ninguno.
     const seleccionado = form.querySelector(
-        'input[name="turno"]:checked' 
+        'input[name="turno"]:checked'
     );
 
+    // Recuperamos el contenedor HTML donde mostraremos
+    // el mensaje de error correspondiente al grupo.
     const error = document.getElementById("turno-error");
 
+    // Comprobamos si existe algún botón radio seleccionado.
+    //
+    // true  -> existe una opción seleccionada.
+    // false -> no existe ninguna opción seleccionada.
     const valido = seleccionado != null;
 
-    if (valido){
+    // Comprobamos el resultado de la validación.
+    if (valido) {
+
+        // Si existe una opción seleccionada,
+        // eliminamos el mensaje de error.
         error.textContent = "";
+
     } else {
+
+        // Si no existe ninguna opción seleccionada,
+        // mostramos el mensaje correspondiente.
         error.textContent = "Selecciona un turno";
+
     }
 
+    // Recorremos todos los botones radio del grupo.
     radios.forEach(function (radio) {
+
+        // Actualizamos el atributo aria-invalid de cada radio.
+        //
+        // El operador ! invierte el valor de valido:
+        //
+        // Si valido es true, !valido será false.
+        // Si valido es false, !valido será true.
+        //
+        // String() convierte el booleano en una cadena
+        // de texto: "true" o "false".
         radio.setAttribute(
-           "aria-invalid",
-           String(!valido) 
+            "aria-invalid",
+            String(!valido)
         );
+
     });
 
+    // Devolvemos el resultado de la validación del grupo.
     return valido;
-
 
 }
 
-function validarArchivo(campo){
+
+// ============================================================
+// VALIDACIÓN DEL ARCHIVO ADJUNTO
+// ============================================================
+
+/**
+ * Comprueba que el archivo seleccionado cumple las restricciones
+ * de tamaño y tipo MIME establecidas por la aplicación.
+ *
+ * También muestra información sobre su nombre y tamaño.
+ *
+ * @param {HTMLInputElement} campo - Input de tipo file.
+ */
+function validarArchivo(campo) {
+
+    // La propiedad files contiene una colección
+    // con los archivos seleccionados por el usuario.
+    //
+    // Accedemos al primer archivo mediante el índice 0.
+    //
+    // Si no se ha seleccionado ningún archivo,
+    // obtendremos undefined.
     const archivo = campo.files[0];
 
+    // Recuperamos el elemento HTML donde mostraremos
+    // la información del archivo seleccionado.
     const info = document.getElementById("archivo-info");
 
+    // Eliminamos cualquier error personalizado anterior.
+    //
+    // Esto permite volver a comprobar el archivo si el usuario
+    // sustituye un documento incorrecto por otro válido.
     campo.setCustomValidity("");
 
-    if (!archivo){
+    // Comprobamos si no existe ningún archivo seleccionado.
+    //
+    // El operador ! convierte el valor en booleano
+    // e invierte su resultado.
+    if (!archivo) {
+
+        // Como el archivo es opcional, eliminamos
+        // la información mostrada anteriormente.
         info.textContent = "";
 
+        // Terminamos la ejecución de la función.
         return;
+
     }
 
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL TAMAÑO
+    // --------------------------------------------------------
+
+    // La propiedad size del objeto File devuelve
+    // el tamaño del archivo expresado en bytes.
+    //
+    // Comparamos este valor con la constante MAX_ARCHIVO,
+    // que representa un tamaño máximo de 2 MB.
     if (archivo.size > MAX_ARCHIVO) {
-        campo.setCustomValidity(" El archivo no puede superar los 2 MB");
-    } else if (!TIPOS_ARCHIVO.includes(archivo.type)){
-        campo.setCustomValidity(" Solo se admite jpg, png o pdf");
+
+        // Si supera el tamaño máximo permitido,
+        // establecemos un error personalizado.
+        campo.setCustomValidity(
+            "El archivo no puede superar los 2 MB"
+        );
+
+    // --------------------------------------------------------
+    // VALIDACIÓN DEL TIPO MIME
+    // --------------------------------------------------------
+
+    // La propiedad type del objeto File contiene
+    // el tipo MIME del archivo, cuando está disponible.
+    //
+    // El método includes() comprueba si un array
+    // contiene un determinado valor.
+    //
+    // Devuelve true si lo encuentra y false si no lo encuentra.
+    //
+    // El operador ! permite comprobar si el tipo del archivo
+    // no está incluido entre los tipos admitidos.
+    } else if (!TIPOS_ARCHIVO.includes(archivo.type)) {
+
+        // Si el tipo MIME no está permitido,
+        // establecemos un mensaje de error personalizado.
+        campo.setCustomValidity(
+            "Solo se admite jpg, png o pdf"
+        );
 
     }
 
-    const tama = (archivo.size/1024).toFixed(2);
+    // --------------------------------------------------------
+    // INFORMACIÓN DEL ARCHIVO
+    // --------------------------------------------------------
 
-    info.textContent=`${archivo.name} - ${tama} KB`;
+    // Convertimos el tamaño del archivo de bytes a KiB.
+    //
+    // Un KiB equivale a 1024 bytes.
+    //
+    // toFixed(2) devuelve una cadena de texto que representa
+    // el número redondeado a dos cifras decimales.
+    const tama = (archivo.size / 1024).toFixed(2);
+
+    // La propiedad name del objeto File contiene
+    // el nombre del archivo seleccionado.
+    //
+    // Utilizamos un template literal para mostrar
+    // conjuntamente su nombre y su tamaño.
+    info.textContent = `${archivo.name} - ${tama} KB`;
 
 }
